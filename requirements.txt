@@ -1,12 +1,7 @@
-numpy
-tensorflow-cpu
 streamlit
+numpy
 pillow
-keras
 opencv-python-headless
-matplotlib
-streamlit-webrtc
-tornado
 av
+streamlit-webrtc
 tflite-runtime
-
