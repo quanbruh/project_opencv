@@ -37,11 +37,6 @@ flower_names = ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips']
 # =========================
 # RTC CONFIGURATION
 # =========================
-# RTC_CONFIGURATION = RTCConfiguration({
-#     "iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]
-# })
-
-
 RTC_CONFIGURATION = RTCConfiguration({
     "iceServers": [
         {"urls": ["stun:stun.l.google.com:19302"]},
@@ -117,6 +112,6 @@ webrtc_streamer(
     key="flower-realtime",
     video_frame_callback=process,
     rtc_configuration=RTC_CONFIGURATION,
-    media_stream_constraints={"video": True, "audio": False}
-    async_processing=True,  
+    media_stream_constraints={"video": True, "audio": False},
+    async_processing=True,
 )
