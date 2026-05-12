@@ -1,12 +1,16 @@
 import streamlit as st
 import numpy as np
-import tensorflow as tf
-from keras.models import load_model
 from PIL import Image
-
 import cv2
 import av
 import time
+
+try:
+    import tflite_runtime.interpreter as tflite   # server Linux
+except ImportError:
+    import tensorflow as tf
+    tflite = tf.lite                               # máy local Windows
+
 from streamlit_webrtc import webrtc_streamer, RTCConfiguration
 
 # =========================
@@ -20,9 +24,13 @@ st.title("🌸 Phân loại hoa cùng AI")
 # =========================
 @st.cache_resource
 def load_my_model():
-    return load_model("phanloaihoa.keras")
+    interpreter = tflite.Interpreter(model_path="phanloaihoa.tflite")
+    interpreter.allocate_tensors()
+    return interpreter
 
-model = load_my_model()
+interpreter = load_my_model()
+input_details = interpreter.get_input_details()
+output_details = interpreter.get_output_details()
 
 flower_names = ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips']
 
@@ -38,44 +46,21 @@ RTC_CONFIGURATION = RTCConfiguration({
 # =========================
 def phanloai(img_object):
     img = img_object.resize((180, 180))
-    img_array = tf.keras.utils.img_to_array(img)
+    img_array = np.array(img, dtype=np.float32)
     img_array = np.expand_dims(img_array, 0)
-    prediction = model.predict(img_array, verbose=0)
-    result = tf.nn.softmax(prediction[0])
+
+    interpreter.set_tensor(input_details[0]['index'], img_array)
+    interpreter.invoke()
+
+    output = interpreter.get_tensor(output_details[0]['index'])[0]
+
+    e = np.exp(output - np.max(output))
+    result = e / e.sum()
+
     label = flower_names[np.argmax(result)]
     confidence = np.max(result) * 100
+
     return label, confidence
-
-
-# # =========================
-# # UPLOAD IMAGE
-# # =========================
-# st.header("📂 Upload ảnh")
-
-# upload_file = st.file_uploader("Chọn ảnh", type=["jpg", "png", "jpeg"])
-
-# if upload_file:
-#     image = Image.open(upload_file)
-#     st.image(image, caption="Ảnh upload", width=300)
-#     label, conf = phanloai(image)
-#     st.success(f"{label}")
-#     st.info(f"{conf:.2f}%")
-
-
-# # =========================
-# # CAMERA SNAPSHOT
-# # =========================
-# st.header("📸 Camera chụp ảnh")
-
-# camera = st.camera_input("Chụp ảnh hoa")
-
-# if camera:
-#     image = Image.open(camera)
-#     st.image(image, width=300)
-#     label, conf = phanloai(image)
-#     st.success(f"{label}")
-#     st.info(f"{conf:.2f}%")
-
 
 # =========================
 # REALTIME CAMERA
@@ -99,7 +84,6 @@ def process(frame):
     image = Image.fromarray(rgb)
 
     label, conf = phanloai(image)
-
     text = f"{label} ({conf:.1f}%)"
 
     cv2.putText(img, text, (30, 50),
