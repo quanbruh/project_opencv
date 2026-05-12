@@ -61,33 +61,33 @@ if camera:
 
 # =========================
 # REALTIME STREAM (FIXED)
-# =========================
-st.subheader("Realtime Camera 🌸")
+# # =========================
+# st.subheader("Realtime Camera 🌸")
 
-def process(frame):
+# def process(frame):
 
-    img = frame.to_ndarray(format="bgr24")
+#     img = frame.to_ndarray(format="bgr24")
 
-    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+#     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
-    image = Image.fromarray(rgb)
+#     image = Image.fromarray(rgb)
 
-    label, confidence = phanloai(image)
+#     label, confidence = phanloai(image)
 
-    text = f"{label} ({confidence:.1f}%)"
+#     text = f"{label} ({confidence:.1f}%)"
 
-    cv2.putText(img, text, (30, 50),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                1, (0,255,0), 2)
+#     cv2.putText(img, text, (30, 50),
+#                 cv2.FONT_HERSHEY_SIMPLEX,
+#                 1, (0,255,0), 2)
 
-    return av.VideoFrame.from_ndarray(img, format="bgr24")
+#     return av.VideoFrame.from_ndarray(img, format="bgr24")
 
 
-webrtc_streamer(
-    key="flower-realtime",
-    video_frame_callback=process,
-    media_stream_constraints={"video": True, "audio": False}
-)
+# webrtc_streamer(
+#     key="flower-realtime",
+#     video_frame_callback=process,
+#     media_stream_constraints={"video": True, "audio": False}
+# )
 
 
 # =========================
