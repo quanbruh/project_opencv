@@ -37,8 +37,28 @@ flower_names = ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips']
 # =========================
 # RTC CONFIGURATION
 # =========================
+# RTC_CONFIGURATION = RTCConfiguration({
+#     "iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]
+# })
+
+
 RTC_CONFIGURATION = RTCConfiguration({
-    "iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]
+    "iceServers": [
+        {"urls": ["stun:stun.l.google.com:19302"]},
+        {"urls": ["stun:stun1.l.google.com:19302"]},
+        {"urls": ["stun:stun2.l.google.com:19302"]},
+        {"urls": ["stun:stun.relay.metered.ca:80"]},
+        {
+            "urls": ["turn:global.relay.metered.ca:80"],
+            "username": "83eeb4b6c4d3abe6b4f47b63",
+            "credential": "Rq4IFtOkWjT1l6Cp",
+        },
+        {
+            "urls": ["turn:global.relay.metered.ca:443"],
+            "username": "83eeb4b6c4d3abe6b4f47b63",
+            "credential": "Rq4IFtOkWjT1l6Cp",
+        },
+    ]
 })
 
 # =========================
@@ -98,4 +118,5 @@ webrtc_streamer(
     video_frame_callback=process,
     rtc_configuration=RTC_CONFIGURATION,
     media_stream_constraints={"video": True, "audio": False}
+    async_processing=True,  
 )
