@@ -1,5 +1,5 @@
 numpy
-tensorflow
+tensorflow-cpu
 streamlit
 pillow
 keras
@@ -8,4 +8,4 @@ matplotlib
 streamlit-webrtc
 tornado
 av
-aiortc
+
