@@ -33,6 +33,25 @@ def phanloai(img_object):
     
     return class_name, score
 
+
+
+camera = st.camera_input("Chụp ảnh hoa")
+
+if camera is not None:
+
+    image = Image.open(camera)
+
+    st.image(image, caption='Ảnh vừa chụp', width=300)
+
+    label, confidence = phanloai(image)
+
+    st.success(f"Dự đoán: {label}")
+
+    st.info(f"Độ chính xác: {confidence:.2f}%")
+
+
+
+
 # 3. Giao diện người dùng
 upload_file = st.file_uploader("Chọn một tấm ảnh hoa...", type=["jpg", "png", "jpeg"])
 
