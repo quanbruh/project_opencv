@@ -7,7 +7,7 @@ from PIL import Image
 import cv2
 import av
 import time
-from streamlit_webrtc import webrtc_streamer, RTCConfiguration  # ← thêm RTCConfiguration vào đây
+from streamlit_webrtc import webrtc_streamer, RTCConfiguration
 
 # =========================
 # CONFIG
@@ -27,7 +27,7 @@ model = load_my_model()
 flower_names = ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips']
 
 # =========================
-# RTC CONFIGURATION  ← thêm block này
+# RTC CONFIGURATION
 # =========================
 RTC_CONFIGURATION = RTCConfiguration({
     "iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]
@@ -47,34 +47,34 @@ def phanloai(img_object):
     return label, confidence
 
 
-# =========================
-# UPLOAD IMAGE
-# =========================
-st.header("📂 Upload ảnh")
+# # =========================
+# # UPLOAD IMAGE
+# # =========================
+# st.header("📂 Upload ảnh")
 
-upload_file = st.file_uploader("Chọn ảnh", type=["jpg", "png", "jpeg"])
+# upload_file = st.file_uploader("Chọn ảnh", type=["jpg", "png", "jpeg"])
 
-if upload_file:
-    image = Image.open(upload_file)
-    st.image(image, caption="Ảnh upload", width=300)
-    label, conf = phanloai(image)
-    st.success(f"{label}")
-    st.info(f"{conf:.2f}%")
+# if upload_file:
+#     image = Image.open(upload_file)
+#     st.image(image, caption="Ảnh upload", width=300)
+#     label, conf = phanloai(image)
+#     st.success(f"{label}")
+#     st.info(f"{conf:.2f}%")
 
 
-# =========================
-# CAMERA SNAPSHOT
-# =========================
-st.header("📸 Camera chụp ảnh")
+# # =========================
+# # CAMERA SNAPSHOT
+# # =========================
+# st.header("📸 Camera chụp ảnh")
 
-camera = st.camera_input("Chụp ảnh hoa")
+# camera = st.camera_input("Chụp ảnh hoa")
 
-if camera:
-    image = Image.open(camera)
-    st.image(image, width=300)
-    label, conf = phanloai(image)
-    st.success(f"{label}")
-    st.info(f"{conf:.2f}%")
+# if camera:
+#     image = Image.open(camera)
+#     st.image(image, width=300)
+#     label, conf = phanloai(image)
+#     st.success(f"{label}")
+#     st.info(f"{conf:.2f}%")
 
 
 # =========================
@@ -112,6 +112,6 @@ def process(frame):
 webrtc_streamer(
     key="flower-realtime",
     video_frame_callback=process,
-    rtc_configuration=RTC_CONFIGURATION,        # ← thêm dòng này
+    rtc_configuration=RTC_CONFIGURATION,
     media_stream_constraints={"video": True, "audio": False}
 )
