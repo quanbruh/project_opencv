@@ -6,8 +6,7 @@ import streamlit as st
 from PIL import Image
 
 
-import av
-from streamlit_webrtc import webrtc_streamer
+
 
 st.set_page_config(page_title="Flower Classifier", page_icon="🌸")
 st.header("Phân loại hoa cùng AI 🌸")
