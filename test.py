@@ -5,9 +5,9 @@ import streamlit as st
 from keras.models import load_model
 from PIL import Image
 
-import av
+# import av
 import cv2
-from streamlit_webrtc import webrtc_streamer
+# from streamlit_webrtc import webrtc_streamer
 
 st.set_page_config(page_title="Flower Classifier", page_icon="🌸")
 st.header("Phân loại hoa cùng AI 🌸")
