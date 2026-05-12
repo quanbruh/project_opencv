@@ -8,3 +8,5 @@ matplotlib
 streamlit-webrtc
 tornado
 av
+aiortc
+pyav
