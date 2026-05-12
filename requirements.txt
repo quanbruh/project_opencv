@@ -1,4 +1,4 @@
-numpy 
+numpy
 tensorflow
 streamlit
 pillow
@@ -9,4 +9,3 @@ streamlit-webrtc
 tornado
 av
 aiortc
-pyav
