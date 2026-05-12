@@ -5,6 +5,10 @@ from keras.models import load_model
 import streamlit as st
 from PIL import Image
 
+
+import av
+from streamlit_webrtc import webrtc_streamer
+
 st.set_page_config(page_title="Flower Classifier", page_icon="🌸")
 st.header("Phân loại hoa cùng AI 🌸")
 
@@ -73,3 +77,39 @@ if upload_file is not None:
             
         except Exception as e:
             st.error(f"Có lỗi xảy ra: {e}")
+
+
+
+
+st.header("Realtime Camera 🌸")
+
+def process(frame):
+
+    img = frame.to_ndarray(format="bgr24")
+
+    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+    image = Image.fromarray(rgb)
+
+    label, confidence = phanloai(image)
+
+    text = f"{label} ({confidence:.1f}%)"
+
+    cv2.putText(
+        img,
+        text,
+        (30, 50),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1,
+        (0, 255, 0),
+        2
+    )
+
+    return av.VideoFrame.from_ndarray(img, format="bgr24")
+
+
+webrtc_streamer(
+    key="flower-realtime",
+    video_frame_callback=process,
+    media_stream_constraints={"video": True, "audio": False}
+)
