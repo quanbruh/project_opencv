@@ -5,3 +5,5 @@ pillow
 keras
 opencv-python-headless
 matplotlib
+streamlit-webrtc
+tornado
