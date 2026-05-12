@@ -5,7 +5,7 @@ pillow
 keras
 opencv-python-headless
 matplotlib
-streamlit-webrtc
+streamlit_webrtc
 tornado
 av
 aiortc
