@@ -1,117 +1,83 @@
-import streamlit as st
+import os
 import numpy as np
+import tensorflow as tf
+from keras.models import load_model
+import streamlit as st
 from PIL import Image
-import cv2
+
+
 import av
-import time
+from streamlit_webrtc import webrtc_streamer
 
-try:
-    import tflite_runtime.interpreter as tflite   # server Linux
-except ImportError:
-    import tensorflow as tf
-    tflite = tf.lite                               # máy local Windows
-
-from streamlit_webrtc import webrtc_streamer, RTCConfiguration
-
-# =========================
-# CONFIG
-# =========================
 st.set_page_config(page_title="Flower Classifier", page_icon="🌸")
-st.title("🌸 Phân loại hoa cùng AI")
+st.header("Phân loại hoa cùng AI 🌸")
 
-# =========================
-# LOAD MODEL
-# =========================
+# 1. Cache mô hình để không phải load lại nhiều lần
 @st.cache_resource
 def load_my_model():
-    interpreter = tflite.Interpreter(model_path="phanloaihoa.tflite")
-    interpreter.allocate_tensors()
-    return interpreter
+    return load_model("phanloaihoa.keras")
 
-interpreter = load_my_model()
-input_details = interpreter.get_input_details()
-output_details = interpreter.get_output_details()
+model = load_my_model()
 
-flower_names = ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips']
+# 2. Danh sách tên hoa (Nên khai báo cố định để nhanh hơn, 
+# hoặc giữ cách load từ directory nếu thư mục images luôn có sẵn)
+flower_names = ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips'] 
 
-# =========================
-# RTC CONFIGURATION
-# =========================
-RTC_CONFIGURATION = RTCConfiguration({
-    "iceServers": [
-        {"urls": ["stun:stun.l.google.com:19302"]},
-        {"urls": ["stun:stun1.l.google.com:19302"]},
-        {"urls": ["stun:stun2.l.google.com:19302"]},
-        {"urls": ["stun:stun.relay.metered.ca:80"]},
-        {
-            "urls": ["turn:global.relay.metered.ca:80"],
-            "username": "83eeb4b6c4d3abe6b4f47b63",
-            "credential": "Rq4IFtOkWjT1l6Cp",
-        },
-        {
-            "urls": ["turn:global.relay.metered.ca:443"],
-            "username": "83eeb4b6c4d3abe6b4f47b63",
-            "credential": "Rq4IFtOkWjT1l6Cp",
-        },
-    ]
-})
-
-# =========================
-# PREDICT FUNCTION
-# =========================
 def phanloai(img_object):
+    # Resize và xử lý ảnh trực tiếp từ đối tượng UploadedFile
     img = img_object.resize((180, 180))
-    img_array = np.array(img, dtype=np.float32)
-    img_array = np.expand_dims(img_array, 0)
-
-    interpreter.set_tensor(input_details[0]['index'], img_array)
-    interpreter.invoke()
-
-    output = interpreter.get_tensor(output_details[0]['index'])[0]
-
-    e = np.exp(output - np.max(output))
-    result = e / e.sum()
-
-    label = flower_names[np.argmax(result)]
-    confidence = np.max(result) * 100
-
-    return label, confidence
-
-# =========================
-# REALTIME CAMERA
-# =========================
-st.header("🎥 Realtime Camera AI")
-
-last_time = 0
-
-def process(frame):
-    global last_time
-
-    img = frame.to_ndarray(format="bgr24")
-
-    now = time.time()
-    if now - last_time < 0.1:
-        return av.VideoFrame.from_ndarray(img, format="bgr24")
-
-    last_time = now
-
-    rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    image = Image.fromarray(rgb)
-
-    label, conf = phanloai(image)
-    text = f"{label} ({conf:.1f}%)"
-
-    cv2.putText(img, text, (30, 50),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                1, (0, 255, 0), 2)
-
-    return av.VideoFrame.from_ndarray(img, format="bgr24")
+    img_array = tf.keras.utils.img_to_array(img)
+    img_array = tf.expand_dims(img_array, 0)
+    
+    prediction = model.predict(img_array)
+    result = tf.nn.softmax(prediction[0])
+    
+    class_name = flower_names[np.argmax(result)]
+    score = np.max(result) * 100
+    
+    return class_name, score
 
 
-webrtc_streamer(
-    key="flower-realtime",
-    video_frame_callback=process,
-    rtc_configuration=RTC_CONFIGURATION,
-    media_stream_constraints={"video": True, "audio": False},
-    async_processing=True,
-)
+
+camera = st.camera_input("Chụp ảnh hoa")
+
+if camera is not None:
+
+    image = Image.open(camera)
+
+    st.image(image, caption='Ảnh vừa chụp', width=300)
+
+    label, confidence = phanloai(image)
+
+    st.success(f"Dự đoán: {label}")
+
+    st.info(f"Độ chính xác: {confidence:.2f}%")
+
+
+
+
+# 3. Giao diện người dùng
+upload_file = st.file_uploader("Chọn một tấm ảnh hoa...", type=["jpg", "png", "jpeg"])
+
+if upload_file is not None:
+    # Hiển thị ảnh đã chọn
+    image = Image.open(upload_file)
+    st.image(image, caption='Ảnh bạn đã tải lên', width=300)
+    
+    with st.spinner('Đang phân tích...'):
+        try:
+            label, confidence = phanloai(image)
+            
+            # Hiển thị kết quả chuyên nghiệp hơn
+            st.success(f"Dự đoán: **{label.upper()}**")
+            st.info(f"Độ chính xác : **{confidence:.2f}%**")
+            
+            # Hiển thị thanh tiến trình độ tin cậy
+            st.progress(int(confidence))
+            
+        except Exception as e:
+            st.error(f"Có lỗi xảy ra: {e}")
+
+
+
+            

@@ -1,7 +1,8 @@
+numpy
+tensorflow-cpu
 streamlit
-numpy<2
 pillow
+keras
 opencv-python-headless
-av
-streamlit-webrtc
-tflite-runtime
+matplotlib
+
