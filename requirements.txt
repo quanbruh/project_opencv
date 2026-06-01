@@ -5,9 +5,5 @@ pillow
 keras
 opencv-python-headless
 matplotlib
-
-
-av
-threading
 streamlit_webrtc
-time
+
