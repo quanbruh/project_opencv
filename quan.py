@@ -129,7 +129,9 @@ def phanloai(imagepath):
     return output
 
 
-print(phanloai('samples/hong.jpg'))
+print(phanloai('samples/test.jpg'))
+
+print("Thứ tự class names:", train_ds.class_names)
 
 print("training done")
 

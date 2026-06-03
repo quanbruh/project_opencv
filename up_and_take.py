@@ -20,7 +20,8 @@ model = load_my_model()
 
 # 2. Danh sách tên hoa (Nên khai báo cố định để nhanh hơn, 
 # hoặc giữ cách load từ directory nếu thư mục images luôn có sẵn)
-flower_names = ['daisy', 'dandelion', 'roses', 'sunflowers', 'tulips'] 
+flower_names = ['daisy', 'dandelion', 'rose', 'sunflower', 'tulip'] 
+
 
 def phanloai(img_object):
     # Resize và xử lý ảnh trực tiếp từ đối tượng UploadedFile
