@@ -13,7 +13,7 @@ st.header("Phân loại hoa cùng AI 🌸")
 
 @st.cache_resource
 def load_my_model():
-    return load_model("phanloaihoa.keras")
+    return load_model("mo_hinh_phanloai_hoa_v2.keras")
 
 model = load_my_model()
 flower_names = ['daisy', 'dandelion', 'rose', 'sunflower', 'tulip']
