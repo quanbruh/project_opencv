@@ -5,7 +5,7 @@ from keras.models import load_model
 import streamlit as st
 from PIL import Image
 import av
-from streamlit_webrtc import webrtc_streamer, VideoProcessorBase, RTCConfiguration
+# from streamlit_webrtc import webrtc_streamer, VideoProcessorBase, RTCConfiguration
 import threading
 
 st.set_page_config(page_title="Flower Classifier", page_icon="🌸")

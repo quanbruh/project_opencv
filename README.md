@@ -13,7 +13,7 @@ Hiển thị xác suất dự đoán
 
 ⚙️ Cài đặt
 1. Clone repository  
-git clone https://github.com/yourname/flower-classifier.git
+git clone https://github.com/quanbruh/project_phanloai_hoa.git
 cd flower-classifier
 2. Tạo môi trường ảo  
 python -m venv venv
@@ -26,6 +26,7 @@ Chạy ứng dụng
 streamlit run app.py
 
 Link app : 
+<<<<<<< HEAD
 
 
 để chạy real time uncomment trong phần app 
