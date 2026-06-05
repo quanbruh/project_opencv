@@ -25,7 +25,7 @@ pip install -r requirements.txt
 Chạy ứng dụng  
 streamlit run app.py
 
-Link app : 
+Link app : https://demophanloai.streamlit.app
 
 
 để chạy real time uncomment trong phần app 
