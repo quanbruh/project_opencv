@@ -1,9 +1,7 @@
-numpy
 tensorflow
-streamlit
-pillow
-keras
+keras==3.15.1
 opencv-python-headless
+numpy
+scikit-learn
 matplotlib
-streamlit_webrtc
-
+flask

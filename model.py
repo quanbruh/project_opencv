@@ -1,75 +1,43 @@
 import os
-import numpy as np
-import matplotlib.pyplot as plt
-
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
+import numpy as np
+import matplotlib.pyplot as plt
 import tensorflow as tf
-from keras.models import Sequential
-from keras.layers import Dense, Dropout, GlobalAveragePooling2D, BatchNormalization
 from keras import layers
 from keras.applications import MobileNetV2
+from keras.applications.mobilenet_v2 import preprocess_input
 from keras.callbacks import EarlyStopping, ReduceLROnPlateau, ModelCheckpoint
+from sklearn.metrics import classification_report, confusion_matrix
 
+# ---------------- CONFIG ----------------
+BASE_DIR = 'images/'
+IMG_SIZE = 180
+BATCH = 32
+SEED = 123
+EPOCHS_P1 = 20
+EPOCHS_P2 = 30
+FINE_TUNE_LAYERS = 50
 
-# 1 ĐỌC DỮ LIỆU
+tf.keras.utils.set_random_seed(SEED)
 
-
-count = 0
-dirs = os.listdir("images/")
-for dir in dirs:
-    files = list(os.listdir('images/' + dir))
-    print(dir + ' Folder has ' + str(len(files)) + ' images')
-    count += len(files)
-print("image folder has " + str(count) + ' images')
-
-base_dir = 'images/'
-img_size = 180
-batch = 32
+# ---------------- 1. ĐỌC DỮ LIỆU ----------------
+for d in sorted(os.listdir(BASE_DIR)):
+    print(f"{d}: {len(os.listdir(os.path.join(BASE_DIR, d)))} images")
 
 train_ds = tf.keras.utils.image_dataset_from_directory(
-    base_dir,
-    seed=123,
-    validation_split=0.2,
-    subset='training',
-    batch_size=batch,
-    image_size=(img_size, img_size)
-)
-
+    BASE_DIR, seed=SEED, validation_split=0.2, subset='training',
+    batch_size=BATCH, image_size=(IMG_SIZE, IMG_SIZE))
 val_ds = tf.keras.utils.image_dataset_from_directory(
-    base_dir,
-    seed=123,
-    validation_split=0.2,
-    subset='validation',
-    batch_size=batch,
-    image_size=(img_size, img_size)
-)
+    BASE_DIR, seed=SEED, validation_split=0.2, subset='validation',
+    batch_size=BATCH, image_size=(IMG_SIZE, IMG_SIZE))
 
-flower_names = train_ds.class_names
-num_classes = len(flower_names)
-print("Classes:", flower_names)
+class_names = train_ds.class_names
+num_classes = len(class_names)
+print("Classes:", class_names)
 
-
-# 2 VISUALIZE MẪU ẢNH GỐC
-
-
-plt.figure(figsize=(10, 10))
-for images, labels in train_ds.take(1):
-    for i in range(9):
-        plt.subplot(3, 3, i + 1)
-        plt.imshow(images[i].numpy().astype('uint8'))
-        plt.title(flower_names[labels[i]])
-        plt.axis('off')
-plt.suptitle("Sample Training Images", fontsize=14)
-plt.tight_layout()
-plt.show()
-
-
-# 3 TĂNG CƯỜNG DỮ LIỆU (lật xoay zoom để học chính xác hơn)
-
-
+# ---------------- 2. AUGMENTATION ----------------
 data_augmentation = tf.keras.Sequential([
-    layers.Input(shape=(img_size, img_size, 3)),
     layers.RandomFlip("horizontal_and_vertical"),
     layers.RandomRotation(0.2),
     layers.RandomZoom(0.2),
@@ -78,228 +46,136 @@ data_augmentation = tf.keras.Sequential([
     layers.RandomTranslation(0.1, 0.1),
 ], name="data_augmentation")
 
-
-# Visualize ảnh sau augmentation
-
-
-plt.figure(figsize=(10, 10))
+# Visualize ảnh gốc + augmentation
 for images, labels in train_ds.take(1):
-    aug_images = images
+    plt.figure(figsize=(10, 10))
     for i in range(9):
-        aug_images = data_augmentation(aug_images)
         plt.subplot(3, 3, i + 1)
-        plt.imshow(aug_images[0].numpy().astype('uint8'))
+        plt.imshow(images[i].numpy().astype('uint8'))
+        plt.title(class_names[labels[i]])
         plt.axis('off')
-plt.suptitle("Augmented Images", fontsize=14)
-plt.tight_layout()
-plt.show()
+    plt.suptitle("Sample Training Images")
+    plt.tight_layout()
+    plt.show()
 
+    plt.figure(figsize=(10, 10))
+    for i in range(9):
+        aug = data_augmentation(images, training=True)  # mỗi lần augment lại từ ảnh gốc
+        plt.subplot(3, 3, i + 1)
+        plt.imshow(np.clip(aug[0].numpy(), 0, 255).astype('uint8'))
+        plt.axis('off')
+    plt.suptitle("Augmented Images (cùng 1 ảnh gốc)")
+    plt.tight_layout()
+    plt.show()
 
-# 4 PIPELINE DỮ LIỆU
+# ---------------- 3. PIPELINE ----------------
+AUTOTUNE = tf.data.AUTOTUNE
+train_ds = train_ds.cache().shuffle(1000, seed=SEED).prefetch(AUTOTUNE)
+val_ds = val_ds.cache().prefetch(AUTOTUNE)
 
+# ---------------- 4. MODEL ----------------
+base_model = MobileNetV2(input_shape=(IMG_SIZE, IMG_SIZE, 3),
+                         include_top=False, weights='imagenet')
+base_model.trainable = False
 
-autotune = tf.data.AUTOTUNE
-train_ds = train_ds.cache().shuffle(1000).prefetch(buffer_size=autotune)
-val_ds = val_ds.cache().prefetch(buffer_size=autotune)
-
-
-# 5. XÂY DỰNG MÔ HÌNH VỚI TRANSFER LEARNING (MobileNetV2)
-
-
-
-base_model = MobileNetV2(
-    input_shape=(img_size, img_size, 3),
-    include_top=False,
-    weights='imagenet'
-)
-
-
-base_model.trainable = False  # Đóng băng toàn bộ base model lúc đầu
-
-
-# Xây model
-
-
-inputs = tf.keras.Input(shape=(img_size, img_size, 3))
+inputs = tf.keras.Input(shape=(IMG_SIZE, IMG_SIZE, 3))
 x = data_augmentation(inputs)
-x = layers.Rescaling(1. / 255)(x)
-x = base_model(x, training=False)
-x = GlobalAveragePooling2D()(x)
-x = BatchNormalization()(x)
-x = Dense(256, activation='relu')(x)
-x = Dropout(0.4)(x)
-x = Dense(128, activation='relu')(x)
-x = Dropout(0.3)(x)
-outputs = Dense(num_classes)(x)
-
+x = preprocess_input(x)                      # [-1, 1] đúng chuẩn MobileNetV2
+x = base_model(x, training=False)            # giữ BN ở inference mode
+x = layers.GlobalAveragePooling2D()(x)
+x = layers.BatchNormalization()(x)
+x = layers.Dense(256, activation='relu')(x)
+x = layers.Dropout(0.4)(x)
+x = layers.Dense(128, activation='relu')(x)
+x = layers.Dropout(0.3)(x)
+outputs = layers.Dense(num_classes)(x)       # logits
 model = tf.keras.Model(inputs, outputs)
 
-model.compile(
-    optimizer=tf.keras.optimizers.Adam(learning_rate=1e-3),
-    loss=tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True),
-    metrics=['accuracy']
-)
+loss_fn = tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True)
 
+def make_callbacks(ckpt_path, es_patience):
+    return [
+        EarlyStopping(monitor='val_loss', patience=es_patience,
+                      restore_best_weights=True, verbose=1),
+        ReduceLROnPlateau(monitor='val_loss', factor=0.5, patience=3,
+                          min_lr=1e-7, verbose=1),
+        ModelCheckpoint(ckpt_path, monitor='val_loss',
+                        save_best_only=True, verbose=1),
+    ]
+
+# ---------------- 5. PHASE 1 ----------------
+model.compile(optimizer=tf.keras.optimizers.Adam(1e-3),
+              loss=loss_fn, metrics=['accuracy'])
 model.summary()
 
+print("\n===== PHASE 1: Train top layers =====")
+history1 = model.fit(train_ds, epochs=EPOCHS_P1, validation_data=val_ds,
+                     callbacks=make_callbacks("best_phase1.keras", 5))
+p1_epochs = len(history1.epoch)
 
-# 6. CALLBACKS
-
-
-early_stop = EarlyStopping(
-    monitor='val_loss',
-    patience=5,
-    restore_best_weights=True,
-    verbose=1
-)
-
-lr_scheduler = ReduceLROnPlateau(
-    monitor='val_loss',
-    factor=0.5,
-    patience=3,
-    min_lr=1e-6,
-    verbose=1
-)
-
-checkpoint = ModelCheckpoint(
-    "best_model_phase1.keras",
-    monitor='val_accuracy',
-    save_best_only=True,
-    verbose=1
-)
-
-
-# 7 PHASE 1: HUẤN LUYỆN ĐẦU MODEL (base model đóng băng)
-
-
-print("\n========== PHASE 1: Training top layers ==========")
-history1 = model.fit(
-    train_ds,
-    epochs=20,
-    validation_data=val_ds,
-    callbacks=[early_stop, lr_scheduler, checkpoint]
-)
-
-
-# 8 PHASE 2: FINE-TUNING (mở đóng băng base model)
-
-
-print("\n========== PHASE 2: Fine-tuning ==========")
+# ---------------- 6. PHASE 2: FINE-TUNE ----------------
+print("\n===== PHASE 2: Fine-tuning =====")
 base_model.trainable = True
-
-# Chỉ fine-tune 50 layer cuối để tránh mất đặc trưng ban đầu
-
-for layer in base_model.layers[:-50]:
+for layer in base_model.layers[:-FINE_TUNE_LAYERS]:
     layer.trainable = False
+for layer in base_model.layers[-FINE_TUNE_LAYERS:]:
+    # giữ BN đóng băng để không phá thống kê pretrained
+    layer.trainable = not isinstance(layer, layers.BatchNormalization)
 
-# Dùng learning rate nhỏ hơn để không phá vỡ trọng số pretrained
+model.compile(optimizer=tf.keras.optimizers.Adam(1e-5),   # compile lại sau khi đổi trainable
+              loss=loss_fn, metrics=['accuracy'])
 
-model.compile(
-    optimizer=tf.keras.optimizers.Adam(learning_rate=1e-5),
-    loss=tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True),
-    metrics=['accuracy']
-)
+history2 = model.fit(train_ds, epochs=p1_epochs + EPOCHS_P2,
+                     initial_epoch=p1_epochs, validation_data=val_ds,
+                     callbacks=make_callbacks("best_phase2.keras", 7))
 
-early_stop2 = EarlyStopping(
-    monitor='val_loss',
-    patience=7,
-    restore_best_weights=True,
-    verbose=1
-)
+# ---------------- 7. BIỂU ĐỒ ----------------
+hist = {k: history1.history[k] + history2.history[k] for k in history1.history}
 
-checkpoint2 = ModelCheckpoint(
-    "best_model_phase2.keras",
-    monitor='val_accuracy',
-    save_best_only=True,
-    verbose=1
-)
-
-history2 = model.fit(
-    train_ds,
-    epochs=30,
-    validation_data=val_ds,
-    callbacks=[early_stop2, lr_scheduler, checkpoint2]
-)
-
-
-# 9 GỘP LỊCH SỬ HUẤN LUYỆN 2 PHASE
-
-
-def merge_history(h1, h2):
-    merged = {}
-    for key in h1.history:
-        merged[key] = h1.history[key] + h2.history[key]
-    return merged
-
-history_all = merge_history(history1, history2)
-phase1_len = len(history1.history['accuracy'])
-
-
-# 10 VẼ BIỂU ĐỒ KẾT QUẢ
-
-
-plt.figure(figsize=(14, 5))
-
-# Accuracy
-
-plt.subplot(1, 2, 1)
-plt.plot(history_all['accuracy'], label='Train Accuracy', color='steelblue')
-plt.plot(history_all['val_accuracy'], label='Val Accuracy', color='darkorange')
-plt.axvline(x=phase1_len - 1, color='gray', linestyle='--', label='Fine-tune start')
-plt.title('Accuracy', fontsize=13)
-plt.xlabel('Epoch')
-plt.ylabel('Accuracy')
-plt.legend()
-plt.grid(True, alpha=0.3)
-
-# Loss
-
-plt.subplot(1, 2, 2)
-plt.plot(history_all['loss'], label='Train Loss', color='steelblue')
-plt.plot(history_all['val_loss'], label='Val Loss', color='darkorange')
-plt.axvline(x=phase1_len - 1, color='gray', linestyle='--', label='Fine-tune start')
-plt.title('Loss', fontsize=13)
-plt.xlabel('Epoch')
-plt.ylabel('Loss')
-plt.legend()
-plt.grid(True, alpha=0.3)
-
-
-
-plt.suptitle("Training History (Phase 1 + Fine-tuning)", fontsize=14)
+fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+for ax, (m, title) in zip(axes, [('accuracy', 'Accuracy'), ('loss', 'Loss')]):
+    ax.plot(hist[m], label=f'Train {title}', color='steelblue')
+    ax.plot(hist[f'val_{m}'], label=f'Val {title}', color='darkorange')
+    ax.axvline(p1_epochs - 1, color='gray', linestyle='--', label='Fine-tune start')
+    ax.set_title(title); ax.set_xlabel('Epoch'); ax.legend(); ax.grid(alpha=0.3)
+plt.suptitle("Training History (Phase 1 + Fine-tuning)")
 plt.tight_layout()
 plt.savefig("training_history.png", dpi=150)
 plt.show()
 
+# ---------------- 8. ĐÁNH GIÁ ----------------
+val_loss, val_acc = model.evaluate(val_ds, verbose=0)
+print(f"\nVal Accuracy: {val_acc*100:.2f}% | Val Loss: {val_loss:.4f}")
 
-# 11 ĐÁNH GIÁ TRÊN TẬP VALIDATION
+y_true, y_pred = [], []
+for imgs, lbls in val_ds:
+    y_true.extend(lbls.numpy())
+    y_pred.extend(np.argmax(model.predict(imgs, verbose=0), axis=1))
 
+print("\n", classification_report(y_true, y_pred, target_names=class_names, digits=3))
 
-print("\n========== Evaluation on Validation Set ==========")
-val_loss, val_acc = model.evaluate(val_ds)
-print(f"Val Accuracy: {val_acc * 100:.2f}%")
-print(f"Val Loss: {val_loss:.4f}")
+cm = confusion_matrix(y_true, y_pred)
+plt.figure(figsize=(7, 6))
+plt.imshow(cm, cmap='Blues')
+plt.xticks(range(num_classes), class_names, rotation=45, ha='right')
+plt.yticks(range(num_classes), class_names)
+for i in range(num_classes):
+    for j in range(num_classes):
+        plt.text(j, i, cm[i, j], ha='center', va='center',
+                 color='white' if cm[i, j] > cm.max() / 2 else 'black')
+plt.xlabel('Predicted'); plt.ylabel('True'); plt.title('Confusion Matrix')
+plt.colorbar(); plt.tight_layout()
+plt.savefig("confusion_matrix.png", dpi=150)
+plt.show()
 
+# ---------------- 9. DỰ ĐOÁN ----------------
+def phanloai(image_path, top_k=3):
+    img = tf.keras.utils.load_img(image_path, target_size=(IMG_SIZE, IMG_SIZE))
+    arr = tf.expand_dims(tf.keras.utils.img_to_array(img), 0)   # [0,255], preprocess nằm trong model
+    probs = tf.nn.softmax(model.predict(arr, verbose=0)[0]).numpy()
+    idx = np.argsort(probs)[::-1][:top_k]
+    return [(class_names[i], float(probs[i] * 100)) for i in idx]
 
-# 12 HÀM DỰ ĐOÁN
-
-
-def phanloai(imagepath):
-    input_image = tf.keras.utils.load_img(imagepath, target_size=(img_size, img_size))
-    input_image_array = tf.keras.utils.img_to_array(input_image)
-    input_image_exp_dim = tf.expand_dims(input_image_array, 0)
-    prediction = model.predict(input_image_exp_dim, verbose=0)
-    result = tf.nn.softmax(prediction[0])
-    class_name = flower_names[np.argmax(result)]
-    confidence = np.max(result) * 100
-    output = f"The image is '{class_name}' with {confidence:.2f}% confidence"
-    return output
-
-
-
-# 13 LƯU MÔ HÌNH
-
-
+# ---------------- 10. LƯU ----------------
 model.save("mo_hinh_phanloai_hoa.keras")
-print("\nModel saved: mo_hinh_phanloai_hoa.keras")
-print("Training complete")
+print("Model saved: mo_hinh_phanloai_hoa.keras")
